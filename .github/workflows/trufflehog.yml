@@ -1,0 +1,29 @@
+name: TruffleHog
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  secret-verification:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Scan and verify secrets
+        uses: trufflesecurity/trufflehog@main
+        with:
+          version: "3.100.1"
+          base: ""
+          head: ${{ github.sha }}
+          extra_args: --results=verified
