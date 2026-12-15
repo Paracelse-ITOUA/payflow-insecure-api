@@ -26,4 +26,4 @@ jobs:
           version: "3.100.1"
           base: ""
           head: ${{ github.sha }}
-          extra_args: --only-verified --fail
+          extra_args: --results=verified
