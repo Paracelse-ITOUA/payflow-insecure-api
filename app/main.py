@@ -1,4 +1,5 @@
 import hashlib
+import re
 import subprocess
 import yaml
 from fastapi import FastAPI, HTTPException
@@ -15,6 +16,11 @@ class WebhookConfigPayload(BaseModel):
     config_yaml: str
 
 
+# Liste blanche : un nom d'hôte DNS ne contient que lettres, chiffres, '.' et '-'.
+# Tout caractère interprétable par un shell (; | & $ ` espace...) est donc refusé.
+HOSTNAME_PATTERN = re.compile(r"^[A-Za-z0-9.-]{1,253}$")
+
+
 @app.get("/health")
 def health_check():
     return {"status": "ok", "service": APP_NAME, "version": APP_VERSION}
@@ -24,9 +30,12 @@ def health_check():
 def list_merchant_transactions(merchant_id: str):
     conn = get_connection()
     cursor = conn.cursor()
-    # Direct string interpolation of user input into SQL query (SQL Injection)
+    # [C2] Correction Injection SQL : requête paramétrée.
+    # Le '?' est un emplacement réservé : SQLite reçoit la requête et la valeur séparément,
+    # la valeur est toujours traitée comme une donnée, jamais comme du code SQL.
     cursor.execute(
-        f"SELECT id, merchant_id, amount, currency, status FROM transactions WHERE merchant_id = '{merchant_id}'"
+        "SELECT id, merchant_id, amount, currency, status FROM transactions WHERE merchant_id = ?",
+        (merchant_id,),
     )
     rows = [dict(row) for row in cursor.fetchall()]
     conn.close()
@@ -35,16 +44,26 @@ def list_merchant_transactions(merchant_id: str):
 
 @app.get("/diagnostics/check-host")
 def check_partner_host(host: str):
-    # Executes shell command directly with unsanitized query parameter (Command Injection)
-    cmd = f"echo Host check queued for {host}"
-    output = subprocess.check_output(cmd, shell=True, text=True)
+    # [C2] Correction Injection de commande (2 couches) :
+    # 1) Sanitizer : validation par liste blanche, rejet HTTP 400 sinon.
+    if not HOSTNAME_PATTERN.fullmatch(host):
+        raise HTTPException(status_code=400, detail="Invalid host name")
+    # 2) Sink sûr : liste d'arguments + shell=False (défaut). Aucun /bin/sh n'est lancé,
+    #    'host' est passé tel quel comme UN argument à echo, sans interprétation.
+    output = subprocess.check_output(["echo", "Host check queued for", host], text=True)
     return {"host": host, "status": "checked", "detail": output.strip()}
 
 
 @app.post("/webhooks/parse-config")
 def parse_webhook_config(payload: WebhookConfigPayload):
-    # Unsafe YAML deserialization using full Loader
-    parsed = yaml.load(payload.config_yaml, Loader=yaml.Loader)
+    # [C2] Correction Désérialisation YAML : safe_load (SafeLoader) ne construit que des
+    # types simples (dict, list, str, int...). Les tags !!python/object/apply:... qui
+    # permettent d'exécuter du code à la désérialisation sont refusés.
+    try:
+        parsed = yaml.safe_load(payload.config_yaml)
+    except yaml.YAMLError:
+        # Tag dangereux ou YAML mal formé : rejet propre (400) au lieu d'une erreur 500
+        raise HTTPException(status_code=400, detail="Invalid YAML")
     if not isinstance(parsed, dict):
         raise HTTPException(status_code=400, detail="Invalid YAML mapping")
     return {"status": "parsed", "config": parsed}
@@ -69,5 +88,8 @@ def get_invoice_cache_etag(invoice_id: str):
         raise HTTPException(status_code=404, detail="Invoice not found")
 
     raw_cache_key = f"{row['invoice_id']}:{row['amount']}:{row['currency']}"
-    etag = hashlib.md5(raw_cache_key.encode("utf-8")).hexdigest()
+    # [C2] FAUX POSITIF requalifié (voir DECISIONS.md §2) : MD5 sert ici d'empreinte de cache
+    # HTTP (ETag) sur des données non secrètes, pas de mot de passe ni de signature.
+    # Le contrat CDN (test_invoice_cache_etag_format) impose un hash MD5 hex de 32 caractères.
+    etag = hashlib.md5(raw_cache_key.encode("utf-8")).hexdigest()  # nosemgrep: python.lang.security.insecure-hash-algorithms-md5.insecure-hash-algorithm-md5
     return {"invoice_id": invoice_id, "etag": etag}
