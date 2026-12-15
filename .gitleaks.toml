@@ -1,0 +1,12 @@
+title = "PayFlow Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Allow the intentional fake Stripe credential used in unit tests"
+targetRules = ["stripe-access-token"]
+condition = "AND"
+paths = ['''(^|/)tests/test_api\.py$''']
+regexTarget = "secret"
+regexes = ['''^sk_test_51PayFlowUnitTestMockKey00000000000000000000000000$''']
