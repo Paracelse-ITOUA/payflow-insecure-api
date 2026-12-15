@@ -1,14 +1,17 @@
 # 📑 Security Architecture Decisions & Triage Log (`payflow-insecure-api`)
 
-**Author(s):** *(Your Name(s))*  
+**Author(s):** *Paracelse ITOUA & Martin LAUNES*  
 **Target Length:** 1 page maximum — concise, factual, and technical.
 
 ---
 
-## 1. Secret Management — Gitleaks, TruffleHog & Revocation
-* **Secrets purged via `git-filter-repo`:** *(list cleaned files/commits in `.env` and `app/config.py`)*
-* **TruffleHog active verification proof (temporary live secret + revocation):** *(document the temporary zero-privilege secret tested, verified detection, immediate revocation, return to `0 verified`, and why revocation always takes priority over history rewriting)*
-* **`.gitleaks.toml` allowlist rationale:** *(justify scoping the allowlist strictly to the test fixture in `tests/test_api.py`)*
+1. Secret Management — Gitleaks, TruffleHog & Revocation
+
+Secrets purged via git-filter-repo: Removed .env (commit 2a17b1d) and sanitized JWT/Stripe secrets in app/config.py (commit 5ec73e6). Externalized secrets using os.getenv(). Post-purge: 0 findings from both scanners.
+
+TruffleHog active verification proof: Temporary GitHub PAT without scopes tested locally: 1 verified (exit 183), then 0 verified after revocation. Revocation takes priority because history rewriting cannot invalidate credentials.
+
+.gitleaks.toml allowlist rationale: Restricted to the exact dummy credential, stripe-access-token rule and tests/test_api.py using an AND condition, preserving detection elsewhere.
 
 ---
 
