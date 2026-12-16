@@ -21,7 +21,9 @@ jobs:
           persist-credentials: false
 
       - name: Scan and verify secrets
-        uses: trufflesecurity/trufflehog@main
+        # Épinglé par SHA (tag v3.100.1, même version que l'input 'version') au lieu de @main :
+        # une branche est déplaçable à chaque commit, un SHA de commit est immuable.
+        uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
         with:
           version: "3.100.1"
           base: ""
