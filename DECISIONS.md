@@ -36,12 +36,22 @@ TruffleHog active verification proof: Temporary GitHub PAT without scopes tested
 ---
 
 ## 4. Container Hardening — Before vs. After
-| Metric | Initial `Dockerfile` (Vulnerable) | Hardened `Dockerfile` (Multi-Stage / Non-Root) |
+| Metric | Initial Dockerfile | Chainguard Distroless |
 | :--- | :---: | :---: |
-| **Image Size (MB)** | *(fill in)* | *(fill in)* |
-| **Runtime User (`UID`)** | `root (0)` | *(fill in)* |
-| **Shell / `curl` / `nc` Present** | Yes | *(fill in)* |
-| **Trivy `HIGH` / `CRITICAL` CVEs** | *(fill in)* | *(fill in)* |
+| Image size (MB) | 1821.34 | 166.51 |
+| Runtime UID/GID | 0:0 (root) | 65532:65532 |
+| Shell, curl, wget, nc, vim, pip | Present | Absent |
+| OS packages | 476 | 31 |
+| Trivy HIGH / CRITICAL | 513 / 6 | 0 / 0 |
+
+- **Hardening:** SHA256-pinned multi-stage build, non-root runtime,
+  root-owned application files and minimal attack surface.
+- **Results:** 90.86% smaller image, 93.49% fewer OS packages
+  and 100% reduction in detected HIGH/CRITICAL findings
+  (Trivy v0.70.0, 2026-12-16).
+- **C2/C4 integration:** 6/6 tests passed on Python 3.15.3
+  (166.53 MB), with read-only filesystem, all capabilities dropped,
+  no-new-privileges and no external network.
 
 ---
 
