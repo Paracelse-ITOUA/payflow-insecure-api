@@ -1,0 +1,36 @@
+# Version control
+.git
+.github
+.gitignore
+.gitleaks.toml
+
+# Sensitive configuration
+.env
+.env.*
+
+# Non-runtime resources
+infra/
+tests/
+triage/
+
+# Python
+.venv/
+venv/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+
+# Development tools
+.vscode/
+.idea/
+
+# Reports and artifacts
+*.log
+*.json
+*.sarif
+*.tar
+
+# Documentation
+README.md
+DECISIONS.md
+LICENSE
