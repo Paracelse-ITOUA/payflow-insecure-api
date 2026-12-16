@@ -5,8 +5,12 @@ Author(s): *Paracelse ITOUA & Martin LAUNES*
 ## 1. C1 - Secret Management & Git
 
 Preuve locale de révocation de secret (PAT GitHub temporaire)
-##### Capture d'écran Avant/Après
-...
+##### Avant
+<img width="2012" height="502" alt="image" src="https://github.com/user-attachments/assets/9c22084a-b509-4079-b01b-1de6e4788939" />
+##### Après
+<img width="1999" height="341" alt="image" src="https://github.com/user-attachments/assets/252f8b10-8c21-481c-b965-748babe6c86b" />
+
+
 ##### Exception Gitleaks pour la clé Stripe factice du fichier `tests/test_api.py` :
 Nous n'avons pas exclu tout le fichier de test mais utiliser ces 3 confitions pour cibler le secret dans le fichier .gitleaks.toml
 ```
