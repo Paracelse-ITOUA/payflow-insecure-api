@@ -1,0 +1,62 @@
+name: DevSecOps - Checkov IaC Security Scan
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  checkov-iac:
+    name: Checkov IaC Quality Gate
+    runs-on: ubuntu-latest
+
+    steps:
+
+      # 1. Checkout
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # 2. Verify scan scope
+      - name: Verify IaC scan targets
+        run: |
+          test -s infra/main.tf
+          test -s infra/k8s-deployment.yaml
+
+      # 3. Blocking IaC security scan
+      - name: Run Checkov IaC Scan
+        uses: bridgecrewio/checkov-action@172e92467db810283fc976574dcdd08a704bc432 # v12 - Checkov 3.4.15
+        with:
+          directory: infra/
+          framework: terraform,kubernetes
+          output_format: cli,sarif
+          output_file_path: console,checkov-results.sarif
+          soft_fail: false
+          download_external_modules: false
+          skip_results_upload: true
+          quiet: true
+          compact: true
+
+      # 4. Preserve audit evidence
+      - name: Save Checkov SARIF as workflow artifact
+        if: ${{ always() && hashFiles('checkov-results.sarif') != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: checkov-results
+          path: checkov-results.sarif
+          retention-days: 14
+
+      # 5. Publish findings to GitHub Security
+      - name: Upload Checkov SARIF to GitHub Security
+        if: ${{ always() && hashFiles('checkov-results.sarif') != '' }}
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
+        with:
+          sarif_file: checkov-results.sarif
+          category: checkov-iac
