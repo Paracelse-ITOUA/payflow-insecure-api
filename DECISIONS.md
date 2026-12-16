@@ -22,8 +22,9 @@ TruffleHog active verification proof: Temporary GitHub PAT without scopes tested
 ---
 
 ## 3. SCA — Direct vs. Transitive Dependencies & Reachability
-* **Concrete example from this repository:** *(e.g. `fastapi` → `starlette`, `requests` → `urllib3`)*
-* **Reachability assessment methodology:** *(how to verify whether a vulnerable function is actually reachable at runtime)*
+* **Directe vs transitive — cas `fastapi` → `starlette` :** `fastapi==0.109.0` (directe, déclarée dans `requirements.txt`) tirait `starlette==0.35.1` (transitive, jamais écrite dans le fichier), vulnérable à **CVE-2024-47874** (DoS : les champs `multipart/form-data` sans nom de fichier sont gardés en mémoire sans limite, corrigé en 0.40.0). Le scan initial (`triage/trivy_initial_report.json`, 28 CVE) **ne la voit pas** : Trivy FS ne lit que les paquets listés dans `requirements.txt`, sans résoudre l'arbre de dépendances. Même angle mort pour `h11 0.14.0` et `anyio 4.2.0`. À l'inverse, `urllib3` (transitive de `requests`) était épinglée explicitement, donc visible (10 CVE).
+* **Remédiation :** mise à jour des directes (`fastapi 0.168.1` → `starlette 1.10.0`) puis épinglage explicite de **toutes** les transitives (`pip freeze` d'un venv propre Python 3.12) : l'arbre complet devient visible et reproductible. `pytest` 6/6 vert. Aucune CVE HIGH/CRITICAL corrigeable ne persiste → `.trivyignore` non nécessaire (sinon : `CVE-ID exp:AAAA-MM-JJ` + justification).
+* **Méthode d'atteignabilité (Reachability) :** (1) lire l'avis pour identifier la **fonction vulnérable** (ici le parseur multipart, appelé par `Request.form()` / `Form` / `UploadFile`) ; (2) chercher dans **notre** code un chemin vers elle (`grep -rnE "Form|File|UploadFile|\.form\(" app/` → aucun ; endpoints = chemin, query et JSON Pydantic) ; (3) vérifier les imports réels : `requests`, `urllib3`, `jinja2` et `python-multipart` ne sont **importés nulle part** dans `app/` ; (4) conclure : CVE présente mais **non atteignable** aujourd'hui → priorité abaissée, mais correction appliquée quand même car le correctif est peu coûteux et un futur endpoint `Form` la rendrait atteignable.
 
 ---
 

@@ -1,0 +1,62 @@
+name: DevSecOps - Trivy SCA Dependency Scan (FS)
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+  security-events: write # Permet d'importer les alertes SARIF dans GitHub Security
+
+jobs:
+  trivy-sca:
+    name: Trivy SCA Quality Gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      # 1) Rapport JSON natif COMPLET (toutes sévérités) -> artifact pour le moteur de triage (C6).
+      #    exit-code 0 : cette étape documente, elle ne bloque pas.
+      - name: Trivy FS - Rapport JSON complet (pour C6)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: "fs"
+          scan-ref: "."
+          scanners: "vuln"
+          format: "json"
+          output: "trivy-fs-report.json"
+          exit-code: "0"
+
+      # 2) Quality Gate bloquante + SARIF pour l'onglet Security.
+      - name: Trivy FS - Quality Gate HIGH/CRITICAL (SARIF)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: "fs"
+          scan-ref: "."
+          scanners: "vuln"
+          format: "sarif"
+          output: "trivy-fs-results.sarif"
+          severity: "HIGH,CRITICAL"
+          ignore-unfixed: true # Ne bloque pas s'il n'existe aucun correctif officiel
+          limit-severities-for-sarif: true # Sinon, en SARIF, l'action ignore 'severity' et bloquerait aussi sur MEDIUM/LOW
+          exit-code: "1" # Code de sortie 1 = job en échec si une faille HIGH/CRITICAL corrigeable existe
+
+      - name: Upload Trivy SARIF report to GitHub Security
+        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063 # v3
+        if: always() # Publie le rapport même si la Quality Gate a échoué
+        with:
+          sarif_file: "trivy-fs-results.sarif"
+
+      - name: Upload Trivy reports as artifact (JSON + SARIF)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: trivy-fs-reports
+          path: |
+            trivy-fs-report.json
+            trivy-fs-results.sarif
+          retention-days: 14
