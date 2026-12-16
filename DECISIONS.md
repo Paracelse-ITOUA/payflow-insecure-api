@@ -16,8 +16,15 @@ TruffleHog active verification proof: Temporary GitHub PAT without scopes tested
 ---
 
 ## 2. SAST — False Positive Requalification (`app/main.py`)
-* **Endpoint & Semgrep Rule ID:** *(e.g. `GET /invoices/{invoice_id}/etag` — exact rule ID)*
-* **Source → Sink Analysis & Business Rationale:** *(explain why MD5 is non-cryptographic here, why the ETag contract must be preserved, and how `# nosemgrep` was documented)*
+* **3 vraies vulnérabilités corrigées (Source → Sanitizer → Sink)** :
+  * `GET /transactions/{merchant_id}` — SQLi : f-string → requête paramétrée `?` (la valeur n'est jamais interprétée comme du SQL).
+  * `GET /diagnostics/check-host` — Injection de commande : liste blanche regex `^[A-Za-z0-9.-]{1,253}$` (HTTP 400 sinon) + **suppression du sink** : `subprocess`/`echo` remplacés par une simple chaîne Python (aucun processus externe, compatible distroless sans `/bin/echo`).
+  * `POST /webhooks/parse-config` — Désérialisation : `yaml.Loader` → `yaml.safe_load` (tags `!!python/object/apply` refusés, HTTP 400).
+* **Faux positif — Endpoint & Rule ID :** `GET /invoices/{invoice_id}/etag` — `python.lang.security.insecure-hash-algorithms-md5.insecure-hash-algorithm-md5` (app/main.py, confirmé avec `semgrep --disable-nosem`).
+* **Analyse Source → Sink :** la source (`invoice_id`) sert uniquement à une requête déjà paramétrée ; le sink `hashlib.md5()` hache `invoice_id:amount:currency`, des données **non secrètes** renvoyées au client. MD5 n'est cassé que pour les usages **cryptographiques** (collisions → signature, mot de passe, intégrité face à un attaquant). Ici c'est un **ETag** de cache HTTP : une collision provoquerait au pire un cache obsolète, sans impact confidentialité/intégrité.
+* **Contrainte métier :** le test de contrat `test_invoice_cache_etag_format` impose un MD5 hex de 32 caractères attendu par le CDN ; passer à SHA-256 casserait ce contrat et `pytest`.
+* **Traitement :** `# nosemgrep: <rule-id>` **ciblé** (ne désactive que cette règle, sur cette seule ligne) + commentaire de justification dans le code. Un `# nosemgrep` sans ID masquerait toute future vraie faille sur la ligne.
+* **Supply chain CI :** les findings `github-actions-mutable-action-tag` sont corrigés dans nos workflows en épinglant les actions par SHA de commit (un tag `@v4` est déplaçable, un SHA est immuable — cf. compromission `tj-actions/changed-files`, mars 2025). `trufflesecurity/trufflehog` est épinglé sur le SHA du tag `v3.100.1` plutôt que `@main` (écart volontaire à l'énoncé : une branche bouge à chaque commit). Exception : `tests.yml`, fourni par l'énoncé, n'est pas modifié et est exclu du scan (`--exclude`) — risque accepté et tracé.
 
 ---
 
