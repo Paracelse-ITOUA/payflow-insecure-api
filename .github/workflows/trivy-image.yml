@@ -1,0 +1,98 @@
+name: DevSecOps - Trivy Container Image Scan
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  trivy-image:
+    name: Trivy Image Quality Gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # 1. Build the final hardened image
+      - name: Build hardened container image
+        run: docker build --pull -t payflow:${{ github.sha }} .
+
+      # 2. Verify runtime security properties
+      - name: Verify container hardening
+        run: |
+          docker run --rm --network none \
+            --entrypoint /opt/venv/bin/python \
+            payflow:${{ github.sha }} \
+            -c "
+          import os
+          import shutil
+          import importlib.util
+
+          assert os.getuid() == 65532
+          assert os.getgid() == 65532
+
+          tools = ['sh', 'bash', 'curl', 'wget', 'nc', 'vim', 'pip', 'apk']
+          assert not any(shutil.which(tool) for tool in tools)
+
+          assert importlib.util.find_spec('pip') is None
+
+          assert os.stat('/app/app/main.py').st_uid == 0
+          assert not os.access('/app/app/main.py', os.W_OK)
+
+          print('Container hardening checks passed')
+          "
+
+      # 3. Full vulnerability inventory
+      - name: Trivy Image - Full JSON report
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: "v0.70.0"
+          scan-type: "image"
+          image-ref: "payflow:${{ github.sha }}"
+          scanners: "vuln"
+          format: "json"
+          output: "trivy-image-report.json"
+          exit-code: "0"
+
+      # 4. Blocking security quality gate
+      - name: Trivy Image - Quality Gate HIGH/CRITICAL
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: "v0.70.0"
+          scan-type: "image"
+          image-ref: "payflow:${{ github.sha }}"
+          scanners: "vuln"
+          format: "sarif"
+          output: "trivy-image-results.sarif"
+          severity: "HIGH,CRITICAL"
+          ignore-unfixed: true
+          limit-severities-for-sarif: true
+          exit-code: "1"
+
+      # 5. Publish findings to GitHub Security
+      - name: Upload Trivy Image SARIF report
+        if: ${{ always() && hashFiles('trivy-image-results.sarif') != '' }}
+        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063
+        with:
+          sarif_file: "trivy-image-results.sarif"
+          category: "trivy-image"
+
+      # 6. Preserve audit evidence
+      - name: Upload Trivy Image reports as artifact
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: trivy-image-reports
+          path: |
+            trivy-image-report.json
+            trivy-image-results.sarif
+          retention-days: 14
