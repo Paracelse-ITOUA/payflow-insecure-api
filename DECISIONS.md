@@ -18,7 +18,7 @@ TruffleHog active verification proof: Temporary GitHub PAT without scopes tested
 ## 2. SAST — False Positive Requalification (`app/main.py`)
 * **3 vraies vulnérabilités corrigées (Source → Sanitizer → Sink)** :
   * `GET /transactions/{merchant_id}` — SQLi : f-string → requête paramétrée `?` (la valeur n'est jamais interprétée comme du SQL).
-  * `GET /diagnostics/check-host` — Injection de commande : `shell=True` → liste d'arguments sans shell + liste blanche regex `^[A-Za-z0-9.-]{1,253}$` (HTTP 400 sinon).
+  * `GET /diagnostics/check-host` — Injection de commande : liste blanche regex `^[A-Za-z0-9.-]{1,253}$` (HTTP 400 sinon) + **suppression du sink** : `subprocess`/`echo` remplacés par une simple chaîne Python (aucun processus externe, compatible distroless sans `/bin/echo`).
   * `POST /webhooks/parse-config` — Désérialisation : `yaml.Loader` → `yaml.safe_load` (tags `!!python/object/apply` refusés, HTTP 400).
 * **Faux positif — Endpoint & Rule ID :** `GET /invoices/{invoice_id}/etag` — `python.lang.security.insecure-hash-algorithms-md5.insecure-hash-algorithm-md5` (app/main.py, confirmé avec `semgrep --disable-nosem`).
 * **Analyse Source → Sink :** la source (`invoice_id`) sert uniquement à une requête déjà paramétrée ; le sink `hashlib.md5()` hache `invoice_id:amount:currency`, des données **non secrètes** renvoyées au client. MD5 n'est cassé que pour les usages **cryptographiques** (collisions → signature, mot de passe, intégrité face à un attaquant). Ici c'est un **ETag** de cache HTTP : une collision provoquerait au pire un cache obsolète, sans impact confidentialité/intégrité.

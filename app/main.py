@@ -1,6 +1,5 @@
 import hashlib
 import re
-import subprocess
 import yaml
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
@@ -44,13 +43,14 @@ def list_merchant_transactions(merchant_id: str):
 
 @app.get("/diagnostics/check-host")
 def check_partner_host(host: str):
-    # [C2] Correction Injection de commande (2 couches) :
+    # [C2] Correction Injection de commande :
     # 1) Sanitizer : validation par liste blanche, rejet HTTP 400 sinon.
     if not HOSTNAME_PATTERN.fullmatch(host):
         raise HTTPException(status_code=400, detail="Invalid host name")
-    # 2) Sink sûr : liste d'arguments + shell=False (défaut). Aucun /bin/sh n'est lancé,
-    #    'host' est passé tel quel comme UN argument à echo, sans interprétation.
-    output = subprocess.check_output(["echo", "Host check queued for", host], text=True)
+    # 2) Suppression du sink : 'echo' ne faisait que produire une chaîne, Python le fait seul.
+    #    Plus aucun processus externe -> plus d'injection possible, et compatible avec l'image
+    #    distroless (C4), qui ne contient ni /bin/sh ni /bin/echo.
+    output = f"Host check queued for {host}"
     return {"host": host, "status": "checked", "detail": output.strip()}
 
 
