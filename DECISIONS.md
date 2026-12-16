@@ -7,6 +7,7 @@ Author(s): *Paracelse ITOUA & Martin LAUNES*
 Preuve locale de révocation de secret (PAT GitHub temporaire)
 ##### Avant
 <img width="2012" height="502" alt="image" src="https://github.com/user-attachments/assets/9c22084a-b509-4079-b01b-1de6e4788939" />
+
 ##### Après
 <img width="1999" height="341" alt="image" src="https://github.com/user-attachments/assets/252f8b10-8c21-481c-b965-748babe6c86b" />
 
