@@ -4,7 +4,11 @@ Author(s): *Paracelse ITOUA & Martin LAUNES*
 
 ## 1. C1 - Secret Management & Git
 
-Preuve locale de révocation de secret (PAT GitHub temporaire)
+Nous avons fais le choix de démarrer d'un clone propre (`git clone --no_local` avant d'éxécuter `git-filter-repo`) afin valider l'absence de secrets détectés par Gitleaks et TruffleHog avant commit.
+Nous avons conservé une référence locale pour les preuves d'audit avant/après, comme pour l'ajout de notre fichier /gitleaks.toml :
+<img width="2162" height="839" alt="image" src="https://github.com/user-attachments/assets/1a496b04-e8ab-4db9-9f0d-53279cf79794" />
+
+#### Preuve locale de révocation de secret (PAT GitHub temporaire)
 ##### Avant
 <img width="2012" height="502" alt="image" src="https://github.com/user-attachments/assets/9c22084a-b509-4079-b01b-1de6e4788939" />
 
